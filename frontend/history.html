@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8">
+  <title>History | Post Channel Bot</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header>
+    <h1>Yuborilgan postlar</h1>
+    <a class="card" href="index.html">← Bosh sahifa</a>
+  </header>
+  <main>
+    <div id="history"></div>
+    <div id="status" class="status" hidden></div>
+  </main>
+
+  <script>
+    const container = document.getElementById('history');
+    const statusBox = document.getElementById('status');
+
+    const setStatus = (message, type = 'success') => {
+      statusBox.textContent = message;
+      statusBox.className = `status ${type}`;
+      statusBox.hidden = false;
+    };
+
+    const loadHistory = async () => {
+      try {
+        const response = await fetch('/api/history');
+        const data = await response.json();
+        container.innerHTML = '';
+        data.items.forEach((item) => {
+          const card = document.createElement('article');
+          card.className = 'card';
+          const published = item.published_to.map((p) => `<li>${p.channel_id} — ${p.status}${p.error ? ` (${p.error})` : ''}</li>`).join('');
+          card.innerHTML = `
+            <h3>${item.category} (${item.status})</h3>
+            <p>${item.text}</p>
+            <small>${new Date(item.created_at).toLocaleString()}</small>
+            <ul>${published}</ul>
+          `;
+          container.appendChild(card);
+        });
+        setStatus(`Jami ${data.items.length} ta post`, 'success');
+      } catch (err) {
+        setStatus(`Tarixni olishda xato: ${err}`, 'error');
+      }
+    };
+
+    loadHistory();
+  </script>
+</body>
+</html>
+

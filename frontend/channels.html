@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8">
+  <title>Channels | Post Channel Bot</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header>
+    <h1>Kanallar ro'yxati</h1>
+    <a class="card" href="index.html">← Bosh sahifa</a>
+  </header>
+  <main>
+    <table id="channelsTable">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Title</th>
+          <th>Added</th>
+          <th>Status</th>
+          <th>Remove</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+    <div id="status" class="status" hidden></div>
+  </main>
+
+  <script>
+    const tableBody = document.querySelector('#channelsTable tbody');
+    const statusBox = document.getElementById('status');
+
+    const setStatus = (message, type = 'success') => {
+      statusBox.textContent = message;
+      statusBox.className = `status ${type}`;
+      statusBox.hidden = false;
+    };
+
+    const loadChannels = async () => {
+      try {
+        const response = await fetch('/api/channels');
+        const data = await response.json();
+        tableBody.innerHTML = '';
+        data.forEach((channel) => {
+          const row = document.createElement('tr');
+          row.innerHTML = `
+            <td>${channel.id}</td>
+            <td>${channel.title}</td>
+            <td>${channel.added_date}</td>
+            <td>${channel.status}</td>
+            <td><button data-id="${channel.id}">Remove</button></td>
+          `;
+          tableBody.appendChild(row);
+        });
+        setStatus(`Jami ${data.length} ta kanal`, 'success');
+      } catch (err) {
+        setStatus(`Xato: ${err}`, 'error');
+      }
+    };
+
+    tableBody.addEventListener('click', async (event) => {
+      if (event.target.tagName !== 'BUTTON') return;
+      const channelId = event.target.getAttribute('data-id');
+      const adminId = prompt('Admin ID kiriting:');
+      if (!adminId) return;
+      try {
+        const response = await fetch(`/api/channels/${channelId}`, {
+          method: 'DELETE',
+          headers: { 'X-Admin-Id': adminId },
+        });
+        const data = await response.json();
+        if (!response.ok) {
+          throw new Error(data.error || 'Delete xatosi');
+        }
+        setStatus(`Kanal o'chirildi: ${channelId}`, 'success');
+        loadChannels();
+      } catch (err) {
+        setStatus(err.message, 'error');
+      }
+    });
+
+    loadChannels();
+  </script>
+</body>
+</html>
+

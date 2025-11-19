@@ -1,0 +1,2 @@
+2025-11-18 17:39:26,722 [INFO] backend.db: Database initialized at sqlite:///./channels.db
+2025-11-18 17:39:26,722 [INFO] backend.main: FastAPI started

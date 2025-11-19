@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8">
+  <title>Generate | Post Channel Bot</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header>
+    <h1>Kontent generatsiyasi</h1>
+    <a class="card" href="index.html">← Bosh sahifa</a>
+  </header>
+  <main>
+    <section>
+      <label for="category">Kategoriya</label>
+      <select id="category">
+        <option value="news">Yangilik</option>
+        <option value="prompt">Prompt</option>
+        <option value="lesson">Lesson</option>
+        <option value="tool">Tool sharh</option>
+      </select>
+      <button id="generateBtn">Generate</button>
+    </section>
+
+    <section>
+      <label for="text">Generated matn</label>
+      <textarea id="text" rows="10" placeholder="AI matni shu yerda paydo bo'ladi"></textarea>
+    </section>
+
+    <section>
+      <label for="channelSelect">Kanal tanlang (ixtiyoriy)</label>
+      <select id="channelSelect"></select>
+      <label>
+        <input type="checkbox" id="broadcast" checked>
+        Barcha kanallarga yuborish
+      </label>
+      <button id="publishBtn">Publish</button>
+    </section>
+
+    <div id="status" class="status" hidden></div>
+  </main>
+
+  <script>
+    const statusBox = document.getElementById('status');
+    const categorySelect = document.getElementById('category');
+    const channelSelect = document.getElementById('channelSelect');
+    const textArea = document.getElementById('text');
+    const broadcastCheckbox = document.getElementById('broadcast');
+    let lastPostId = null;
+
+    const setStatus = (message, type = 'success') => {
+      statusBox.textContent = message;
+      statusBox.className = `status ${type}`;
+      statusBox.hidden = false;
+    };
+
+    const loadChannels = async () => {
+      try {
+        const res = await fetch('/api/channels');
+        const data = await res.json();
+        channelSelect.innerHTML = '<option value="">Kanal tanlanmadi</option>';
+        data.forEach((ch) => {
+          const option = document.createElement('option');
+          option.value = ch.id;
+          option.textContent = `${ch.title} (${ch.id})`;
+          channelSelect.appendChild(option);
+        });
+      } catch (err) {
+        setStatus(`Kanallarni olishda xato: ${err}`, 'error');
+      }
+    };
+
+    document.getElementById('generateBtn').addEventListener('click', async () => {
+      setStatus('Generatsiya qilinmoqda...', 'success');
+      try {
+        const response = await fetch('/api/generate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ category: categorySelect.value }),
+        });
+        if (!response.ok) {
+          const error = await response.json();
+          throw new Error(error.error || 'AI xatosi');
+        }
+        const data = await response.json();
+        textArea.value = data.text;
+        lastPostId = data.post_id;
+        setStatus(`AI tayyor: ${data.preview}`, 'success');
+      } catch (error) {
+        setStatus(error.message, 'error');
+      }
+    });
+
+    document.getElementById('publishBtn').addEventListener('click', async () => {
+      const text = textArea.value.trim();
+      if (!text) {
+        setStatus('Matn bo\'sh', 'error');
+        return;
+      }
+      const body = {
+        text,
+        broadcast: broadcastCheckbox.checked,
+        post_id: lastPostId,
+      };
+      if (channelSelect.value && !broadcastCheckbox.checked) {
+        body.channel_id = Number(channelSelect.value);
+      }
+      try {
+        const response = await fetch('/api/publish', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Admin-Id': prompt('Admin ID kiriting:') || '',
+          },
+          body: JSON.stringify(body),
+        });
+        const data = await response.json();
+        if (!response.ok) {
+          throw new Error(data.error || 'Publish xatosi');
+        }
+        setStatus(`Yuborildi: ${data.sent}, xatolik: ${data.errors.length}`, 'success');
+      } catch (err) {
+        setStatus(err.message, 'error');
+      }
+    });
+
+    loadChannels();
+  </script>
+</body>
+</html>
+
